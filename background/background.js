@@ -83,8 +83,25 @@ async function startAutomation(userConfig) {
     processQueue();
 }
 
-async function processQueue() {
+
+
+// Wrapper for processQueue to catch errors
+function processQueue() {
+    processQueueAsync().catch(err => {
+        console.error(err);
+        chrome.runtime.sendMessage({ type: 'LOG', message: `Error: ${err.message}` }).catch(() => { });
+        isRunning = false;
+        broadcastStatus();
+    });
+}
+
+async function processQueueAsync() {
     if (!isRunning) return;
+
+    // Check if SEARCH_WORDS loaded
+    if (!self.SEARCH_WORDS || self.SEARCH_WORDS.length === 0) {
+        throw new Error("Word list not loaded. Check utils/words.js");
+    }
 
     if (automationQueue.length === 0) {
         stopAutomation();
@@ -106,10 +123,14 @@ async function processQueue() {
     }
 
     // Set UA
-    if (mode === 'mobile') {
-        await toggleMobileUA(true);
-    } else {
-        await toggleMobileUA(false);
+    try {
+        if (mode === 'mobile') {
+            await toggleMobileUA(true);
+        } else {
+            await toggleMobileUA(false);
+        }
+    } catch (e) {
+        chrome.runtime.sendMessage({ type: 'LOG', message: `UA Error: ${e.message}` }).catch(() => { });
     }
 
     // Perform Search
@@ -134,28 +155,44 @@ async function processQueue() {
 async function performSearch() {
     if (!isRunning) return;
 
-    const query = generateQuery();
-    const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}`;
+    try {
+        const query = generateQuery();
+        // Add parameters to look like a real search
+        // form=QBRE (Query Builder / Search Bar)
+        // qs=n (No query suggestions used)
+        // pq={query} (Partial query - usually matches q)
+        // sc=8-8 (Source code - randomish)
+        const url = `https://www.bing.com/search?q=${encodeURIComponent(query)}&form=QBRE&qs=n&pq=${encodeURIComponent(query)}&sc=8-8&sp=-1&lq=0`;
 
-    if (searchTabId) {
-        // Update existing tab
-        try {
-            await chrome.tabs.update(searchTabId, { url: url, active: false }); // active: false to keep in background if possible
-        } catch (e) {
-            searchTabId = null; // Tab dead
+        chrome.runtime.sendMessage({ type: 'LOG', message: `Searching for: "${query}"` }).catch(() => { });
+
+        if (searchTabId) {
+            // Update existing tab
+            try {
+                const tab = await chrome.tabs.get(searchTabId);
+                if (tab) {
+                    await chrome.tabs.update(searchTabId, { url: url, active: true });
+                } else {
+                    searchTabId = null;
+                }
+            } catch (e) {
+                // Tab might not exist
+                searchTabId = null;
+            }
         }
-    }
 
-    if (!searchTabId) {
-        // Create new tab
-        const tab = await chrome.tabs.create({ url: url, active: false });
-        searchTabId = tab.id;
-    }
+        if (!searchTabId) {
+            // Create new tab
+            const tab = await chrome.tabs.create({ url: url, active: true });
+            searchTabId = tab.id;
+        }
 
-    // Wait a bit for the page to "load" and register (simulated browsing time)
-    // We can't easily detect if the points actually registered without content scripts, 
-    // but just loading the URL usually counts.
-    await new Promise(r => setTimeout(r, 2000));
+        // Wait for page to load and register points
+        await new Promise(r => setTimeout(r, 4000));
+
+    } catch (e) {
+        throw new Error(`Search failed: ${e.message}`);
+    }
 }
 
 function generateQuery() {
