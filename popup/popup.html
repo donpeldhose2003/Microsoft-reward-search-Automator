@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reward Automator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Reward Automator</h1>
+    </header>
+
+    <div class="status-panel" id="statusPanel">
+      <div class="status-indicator ready" id="statusIndicator">Ready</div>
+      <div class="progress-info">
+        <span id="progressText">0 / 0</span>
+        <span id="currentMode">Idle</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <label>
+        <span>Desktop Searches</span>
+        <input type="number" id="desktopCount" value="30" min="0">
+      </label>
+      <label>
+        <span>Mobile Searches</span>
+        <input type="number" id="mobileCount" value="20" min="0">
+      </label>
+    </div>
+
+    <div class="settings-group">
+      <label>
+        <span>Min Delay (s)</span>
+        <input type="number" id="minDelay" value="2" min="1">
+      </label>
+      <label>
+        <span>Max Delay (s)</span>
+        <input type="number" id="maxDelay" value="5" min="2">
+      </label>
+    </div>
+
+    <div class="controls">
+      <button id="startBtn" class="btn primary">Start Automation</button>
+      <button id="stopBtn" class="btn secondary" disabled>Stop</button>
+    </div>
+
+    <div class="logs" id="logs">
+      <div class="log-entry">Welcome! Click Start to begin.</div>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
